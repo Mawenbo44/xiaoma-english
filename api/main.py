@@ -2,27 +2,20 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, SecretStr
 from starlette.concurrency import run_in_threadpool
 
 from . import provider
 from .database import Database
 
 
-class Login(BaseModel):
-    password: SecretStr = Field(min_length=1, max_length=128)
-
-
-def create_app(database, key, initial="", complete=provider.complete):
+def create_app(database, key, complete=provider.complete):
     @asynccontextmanager
     async def lifespan(app):
-        nonlocal initial
-        database.init(initial)
-        initial = ""
+        database.init()
         yield
 
     app = FastAPI(docs_url=None, openapi_url=None, redoc_url=None, lifespan=lifespan)
@@ -69,31 +62,20 @@ def create_app(database, key, initial="", complete=provider.complete):
     async def invalid(request, exc):
         return JSONResponse({"detail": "请检查输入格式和长度。"}, 422)
 
-    def authenticated(x_session: str = Header(default="")):
-        database.authenticate(x_session)
-        return x_session
-
-    @app.post("/api/login")
-    def login(data: Login):
-        token = database.login(data.password.get_secret_value())
-        if not token:
-            raise HTTPException(401, "私人密码不正确。")
-        return dict(session=token, usage=database.usage())
-
-    @app.post("/api/logout")
-    def logout(token=Depends(authenticated)):
-        database.logout(token)
-        return {"ok": True}
-
     @app.get("/api/usage")
-    def usage(token=Depends(authenticated)):
+    def usage():
         return database.usage()
 
     @app.post("/api/learn")
-    async def learn(x: provider.Exercise, token=Depends(authenticated)):
+    async def learn(x: provider.Exercise):
         if not key:
             raise HTTPException(503, "尚未连接 DeepSeek，请使用本地练习。")
-        if len(x.text) > dict(chat=800, correct=800, word=200, translate=5000)[x.kind]:
+        if (
+            len(x.text)
+            > dict(chat=800, correct=800, word=200, translate=5000, pronounce=800)[
+                x.kind
+            ]
+        ):
             raise HTTPException(422, "内容过长，请分段练习。")
         body = provider.build(x)
         await run_in_threadpool(database.book, x, provider.reserve(body))
@@ -124,9 +106,8 @@ def factory():
     return create_app(
         Database(
             os.environ["DATABASE_URL"],
-            int(os.getenv("DAILY_CALLS", "50")),
-            int(os.getenv("DAILY_MICRO_CNY", "1000000")),
+            int(os.getenv("DAILY_CALLS", "150")),
+            int(os.getenv("DAILY_MICRO_CNY", "3000000")),
         ),
         os.getenv("DEEPSEEK_API_KEY", ""),
-        os.getenv("OWNER_PASSWORD", ""),
     )

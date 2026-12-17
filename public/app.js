@@ -1,3 +1,7 @@
+import { prepare, heard, timeTraining } from "./course.js";
+import { agenda, installTraining, clock, listenStatus } from "./training.js";
+import { rates } from "./ui.js";
+import { installPronunciation } from "./pronunciation.js";
 import { installAI, refresh, aiButton, cancelAI } from "./ai.js";
 import { state as s, restore, save, legacy, readBackup } from "./store.js";
 import { Speech } from "./speech.js";
@@ -32,6 +36,15 @@ let opened,
   offlineStorage = false;
 const speech = new Speech(s, sync);
 const mic = new Recording(sync);
+const pronunciation = installPronunciation({ stop, mic, speech, sync });
+speech.onHeard = (text, rate) => {
+  if (!sheet.open) {
+    heard(text, rate);
+    listenStatus();
+  }
+};
+const guide = installTraining({ go, stop, draw });
+
 const each = (q, fn) => document.querySelectorAll(q).forEach(fn);
 function sync() {
   const { phase, text, round, remaining } = speech;
@@ -45,6 +58,17 @@ function sync() {
       "aria-label",
       (active ? "停止 " : "播放 ") + b.dataset.sound.slice(0, 72),
     );
+  });
+  each("[data-quick]", (b) => {
+    const chosen = +b.dataset.quick === s.speed;
+    const playing = chosen && b.parentElement.dataset.sentence === text;
+    b.classList.toggle("chosen", chosen);
+    b.classList.toggle("running", playing);
+    b.setAttribute("aria-pressed", String(playing));
+    b.innerHTML =
+      I(playing ? "stop" : "play", true) +
+      Number(b.dataset.quick).toFixed(1) +
+      "×";
   });
   const counter = round + " / " + (s.n || "∞");
   each("[data-count]", (el) => {
@@ -96,11 +120,15 @@ function icon(name) {
   return span;
 }
 function stop(discard = true) {
+  pronunciation.cancel();
   speech.stop();
   mic.reset(discard);
 }
 function draw() {
+  pronunciation.cancel();
   render();
+  clock();
+  listenStatus();
   sync();
 }
 function close() {
@@ -117,7 +145,9 @@ function modal(title, body) {
   sheet.scrollTop = 0;
   sync();
 }
-function go(page) {
+function go(page, guided = false) {
+  pronunciation.cancel();
+  s.guided = guided;
   close();
   mic.reset();
   const idx = (p) => nav.findIndex(([id]) => id === p);
@@ -169,7 +199,7 @@ function submit() {
   draw();
   modal(
     "参考表达",
-    `<p class="under">你的回答</p><p>${esc(text)}</p><div class="box lime between"><b class="flex">${esc(ref)}</b>${sound(ref)}</div>${controls()}<p class="muted">示例供对照，其他自然说法也可以。</p>`,
+    `<p class="under">你的回答</p><p>${esc(text)}</p><div class="box lime between"><b class="flex">${esc(ref)}</b>${sound(ref)}</div>${rates(ref)}${controls()}<p class="muted">示例供对照，其他自然说法也可以。</p>`,
   );
 }
 function preview(raw) {
@@ -203,16 +233,13 @@ const ai = installAI({
 const actions = {
   ...ai.actions,
   stop: () => speech.stop(),
-  plan: () =>
-    modal(
-      "今天的 30 分钟",
-      s.plan
-        .map(
-          ([t, p, m], i) =>
-            `<button class="between list full" data-plan="${i}">${t}<span>${m} 分钟</span></button>`,
-        )
-        .join("") + '<p class="under">建议时长 · 随时可暂停续学</p>',
-    ),
+  pause: () => go("today"),
+  plan: () => {
+    const previous = s.course;
+    prepare();
+    if (previous !== s.course) draw();
+    modal("今日计划 · 30 分钟", agenda());
+  },
   close,
   star() {
     star(cards[s.index][0]);
@@ -253,10 +280,12 @@ const actions = {
     $("[data-act=cn]").textContent = ui.cn ? "隐藏中文" : "显示中文";
   },
   record() {
+    pronunciation.cancel();
     speech.stop();
     mic.toggle();
   },
   listen() {
+    pronunciation.cancel();
     speech.stop();
     mic.listen();
   },
@@ -318,13 +347,25 @@ document.addEventListener("click", (e) => {
   if (!d) return;
   if (d.ai) ai.click(d.ai);
   else if (d.go) go(d.go);
-  else if (d.plan) {
-    go(s.plan[+d.plan][1]);
-    if (d.plan === "2") $("#example").scrollIntoView({ block: "center" });
+  else if (d.plan !== undefined || d.choice !== undefined || d.study) guide(d);
+  else if (d.pron) pronunciation.click(d.pron);
+  else if (d.quick) {
+    if (["recording", "saving", "request"].includes(mic.phase))
+      return toast("请先结束录音");
+    pronunciation.cancel();
+    mic.reset(false);
+    const text = e.target.closest("[data-sentence]").dataset.sentence;
+    if (speech.text === text && s.speed !== +d.quick) speech.rate(+d.quick);
+    else {
+      s.speed = +d.quick;
+      speech.toggle(text);
+    }
+    save();
   } else if (d.act) actions[d.act]();
   else if (d.sound || d.term) {
     if (["recording", "saving", "request"].includes(mic.phase))
       return toast("请先结束录音");
+    pronunciation.cancel();
     mic.reset(false);
     speech.toggle(d.sound || d.term);
   } else if (d.rate) {
@@ -353,7 +394,8 @@ document.addEventListener("input", ({ target: t }) => {
     save();
   }
   if (t.id === "response") {
-    s.drafts[task()] = t.value;
+    if (s.guided) s.course.notes.expression = t.value;
+    else s.drafts[task()] = t.value;
     save();
   }
   if (t.id === "search") {
@@ -401,6 +443,8 @@ try {
 } catch {
   offlineStorage = true;
 }
+prepare();
+timeTraining(sheet, clock);
 draw();
 banner();
 refresh().then(() => {

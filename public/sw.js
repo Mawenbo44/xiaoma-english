@@ -1,9 +1,12 @@
-const version = "xiaoma-shell-m15-02";
+const version = "xiaoma-shell-m15-04";
 const shell = [
   "./",
   "./index.html",
   "./app.js",
   "./ai.js",
+  "./course.js",
+  "./training.js",
+  "./pronunciation.js",
   "./views.js",
   "./lesson.js",
   "./ui.js",

@@ -76,6 +76,7 @@ export class Speech {
       u.onend = () => {
         if (id !== this.token) return;
         clearTimeout(this.timer);
+        this.onHeard?.(this.text, this.settings.speed);
         if (this.settings.n && this.round >= this.settings.n)
           return this.stop();
         const gapId = ++this.token;

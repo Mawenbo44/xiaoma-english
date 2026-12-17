@@ -20,7 +20,7 @@ class Turn(Strict):
 
 class Exercise(Strict):
     id: UUID
-    kind: Literal["chat", "correct", "word", "translate"]
+    kind: Literal["chat", "correct", "word", "translate", "pronounce"]
     text: str = Field(min_length=1, max_length=5000)
     context: str = Field(default="", max_length=5600)
     history: list[Turn] = Field(default_factory=list, max_length=3)
@@ -47,7 +47,18 @@ class Translation(Strict):
     translation: str = Field(min_length=1, max_length=10000)
 
 
+class Pronunciation(Strict):
+    focus: str = Field(min_length=1, max_length=120)
+    tip: str = Field(min_length=1, max_length=500)
+    drill: str = Field(min_length=1, max_length=180)
+
+
 RULES = {
+    "pronounce": (
+        Pronunciation,
+        "text 为目标英语句子，context 仅为可能有误的机器听写，可能为空。你没有原始声音。若有文本差异优先选对应的目标词，否则挑一个难词。focus 仅填写目标句中一个英文单词。tip 用简明中文给该词美式音标、重读位置和一个具体的舌位或唇形练法。严禁断言用户读错、诊断用户音素或猜测实际发音。drill 只写一个含该词的简短英文跟读短语。",
+        650,
+    ),
     "correct": (
         Correction,
         "用 improved 给出符合原意、自然的英文改写。note 用中文教一两个最重要的语法或表达点，准确时说明亮点，不捏造错误。",

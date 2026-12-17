@@ -12,18 +12,18 @@ with sync_playwright() as pw:
     calls = []
     usage = {
         "cost": 0,
-        "cap": 50,
+        "cap": 150,
         "calls": 0,
         "tokens": 0,
-        "budget": 1000000,
+        "budget": 3000000,
         "held": 0,
     }
 
     def intercept(route):
         path = route.request.url.split("/")[-1]
-        data = {"session": "test", "usage": usage}
+        data = {"usage": usage}
         if path == "learn":
-            assert route.request.headers.get("x-session") == "test"
+            assert "x-session" not in route.request.headers
             calls.append(route.request.post_data_json)
             data["result"] = {
                 "question": "Why?",
@@ -52,10 +52,6 @@ with sync_playwright() as pw:
     page.goto("http://localhost:3000/")
     page.click(".key")
     ai("word")
-    assert not calls
-    page.fill("#password", "dummy")
-    page.click("form button")
-    act("confirmAI")
     expect(page.locator("dialog")).to_contain_text("I can improve.")
     assert calls[0]["context"] == "AI can improve your workflow."
     act("collect")
@@ -78,8 +74,8 @@ with sync_playwright() as pw:
     act("close")
     go("me")
     expect(page.locator(".usage")).to_contain_text("今日调用")
-    act("logout")
     go("coach")
+    act("resetChat")
     expect(page.locator("#followup")).to_have_count(0)
     assert not page.evaluate("sessionStorage.getItem('xiaoma-session')")
     assert not errors, errors

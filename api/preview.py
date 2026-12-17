@@ -21,11 +21,10 @@ def main():
     import pgserver
 
     pg = pgserver.get_server(private / "data")
-    db = Database(pg.get_uri(), 50, 1000000)
+    db = Database(pg.get_uri())
     app = create_app(
         db,
         (private / "key").read_text().strip(),
-        (private / "password").read_text().strip(),
     )
     uvicorn.run(app, host="0.0.0.0", port=3000, access_log=False, log_level="warning")
 

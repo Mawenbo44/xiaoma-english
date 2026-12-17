@@ -1150,3 +1150,156 @@ summary {
     font-size: 12px;
   }
 }
+.rates {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  max-width: 320px;
+  margin: 7px 0 10px;
+}
+.rates button {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  border-radius: 12px;
+  border: 1.7px solid var(--k);
+  color: var(--k);
+  box-shadow: 1px 2px var(--k);
+}
+.rates svg {
+  width: 13px;
+  height: 13px;
+}
+.rates .chosen {
+  background: var(--y);
+}
+.rates .running {
+  background: var(--g);
+}
+#pron {
+  margin-top: 14px;
+  border-top: 1px solid #bdb8ae;
+}
+#pron summary {
+  font-weight: bold;
+  color: var(--b);
+}
+#heardText:not(:empty) {
+  padding: 10px 0;
+  font-size: 15px;
+}
+.lessonIntro {
+  margin: 15px 0;
+  background: var(--y);
+  border: var(--edge);
+  padding: 14px;
+  border-radius: 14px;
+  box-shadow: 3px 3px var(--k);
+}
+.lessonIntro p {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.marks {
+  display: flex;
+  gap: 5px;
+  margin-top: 12px;
+}
+.marks i {
+  flex: 1;
+  background: white;
+  border: 1.5px solid;
+  border-radius: 10px;
+  height: 10px;
+}
+.marks .filled {
+  background: var(--k);
+}
+.taskLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+}
+.taskLink .flex {
+  text-align: left;
+  font-size: 16px;
+}
+.taskLink small {
+  display: block;
+  font-weight: 400;
+}
+.taskLink strong {
+  width: 34px;
+  line-height: 30px;
+  border-radius: 50%;
+  border: var(--edge);
+  background: var(--p);
+}
+.taskLink:nth-of-type(even) strong {
+  background: var(--g);
+}
+.taskLink.current {
+  background: #ebe8ff;
+  border: var(--edge);
+}
+.answers {
+  display: grid;
+  gap: 12px;
+  margin: 15px 0;
+}
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: bold;
+}
+.confirm input {
+  accent-color: var(--b);
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+.ear {
+  display: grid;
+  place-items: center;
+  padding: 10px;
+}
+.ear .play {
+  background: white;
+}
+#guideHint {
+  color: #ac142b;
+}
+#practiceClock {
+  font-size: 16px;
+}
+.studySentence {
+  padding-bottom: 6px;
+}
+.studySentence .line {
+  font-size: 20px;
+}
+@media (max-width: 355px) {
+  .rates button {
+    font-size: 12px;
+    gap: 1px;
+  }
+  .rates svg {
+    width: 10px;
+  }
+  .taskLink {
+    padding: 6px;
+  }
+}

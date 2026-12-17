@@ -1,4 +1,7 @@
-import { account, chatView, aiButton, connected } from "./ai.js";
+import { training } from "./training.js";
+import { pronunciation } from "./pronunciation.js";
+import { rates } from "./ui.js";
+import { account, chatView, aiButton } from "./ai.js";
 import { state as s, legacy } from "./store.js";
 import { cards, nav, topics, dict, sample, vocab } from "./lesson.js";
 import { esc, I, btn, smallBtn, sound, view, $ } from "./ui.js";
@@ -35,8 +38,8 @@ function words(text, highlight = "") {
     })
     .join("");
 }
-function recorder() {
-  return `<div class="recrow">${btn("record", "录音跟读", "pink", "mic")}${btn("listen", "回听录音", "", "today")}</div><p id="note" role="status"></p>`;
+function recorder(target) {
+  return `<div class="recrow">${btn("record", "录音跟读", "pink", "mic")}${btn("listen", "回听录音", "", "today")}</div><p id="note" role="status"></p>${target ? pronunciation(target) : ""}`;
 }
 function translation(zh) {
   return `<button class="sm" data-act="cn">${ui.cn ? "隐藏" : "显示"}中文</button><p class="under" id="translation" ${ui.cn ? "" : "hidden"}>${zh}</p>`;
@@ -58,7 +61,7 @@ function today() {
  <div class="track">${cards.map(([word], i) => `<button aria-label="练习 ${word}" data-card="${i}" class="${s.index === i ? "current" : s.done.includes(i) ? "done" : ""}"></button>`).join("")}</div>
  ${tape(w, m)}${controls()}
  <div class="box" id="example"><div class="between"><h2>放进句子里</h2>${sound(en, "square lime")}</div>
- <div class="line">${words(en, w)}</div>${translation(zh)}${recorder()}</div>
+ <div class="line">${words(en, w)}</div>${rates(en)}${translation(zh)}${recorder(en)}</div>
  ${btn("done", s.done.includes(s.index) ? "已练习 · 继续下一词" : "练完了，继续下一词", "full blue", "tick")}
  <div class="box"><h2>换你说一句</h2><p class="under">${zh}</p>${answer("对照参考表达")}${aiButton("correct")}<p class="under">AI 纠错会将本句与题目发送给 DeepSeek。</p></div>`;
 }
@@ -123,7 +126,7 @@ function reader() {
    .filter((x) => x.trim())
    .map(
      (x) =>
-       `<div class="list"><div class="line">${words(x)}</div><div class="between"><small>单句播放</small>${sound(x, "square lime")}</div></div>`,
+       `<div class="list"><div class="line">${words(x)}</div><div class="between">${rates(x)}${sound(x, "square lime")}</div></div>`,
    )
    .join("")}
  ${t === sample ? "<b>作者用 AI 做什么？</b> " + translation("我原以为 AI 很难用。结果发现，AI 智能体能帮我省时间。我用它核对订单。") : ""}</div>
@@ -137,7 +140,7 @@ function coach() {
   return `<h1>开口练习</h1>${account()}${filters(["AI 与工作", "日常生活", "商业沟通", "短帖复述"], "topic", s.topic)}${controls()}
  ${
    chatView() ||
-   `<div class="msg"><div class="between"><b>${connected() ? "教练 · 开场问题" : "教练 · 情景示例"}</b>${sound(en)}</div><div class="line">${words(en)}</div><p class="under">${zh}</p>${s.topic === 3 ? `<p>${esc(s.article)}</p>` : ""}</div>
+   `<div class="msg"><div class="between"><b>教练 · 开场问题</b>${sound(en)}</div><div class="line">${words(en)}</div>${rates(en)}<p class="under">${zh}</p>${s.topic === 3 ? `<p>${esc(s.article)}</p>` : ""}</div>
  ${s.attempts
    .filter((a) => a.task === task())
    .slice(-3)
@@ -151,10 +154,10 @@ function coach() {
  <p class="under">发送或纠错会将回答和相关语境交给 DeepSeek。对话仅在当前页面保留，录音只供回听。本地示例不联网。</p>`;
 }
 function me() {
-  return `<h1>我的学习记录</h1>${account(true)}
+  return `<h1>我的学习记录</h1>${s.history?.length ? `<div class="box lime"><b>上次复盘 · ${s.history.at(-1).finished}</b><p>待复习 · ${esc(s.history.at(-1).notes.review)}</p><p>${esc(s.history.at(-1).notes.own)}</p></div>` : ""}${account(true)}
  <div class="box yellow"><b>本课跟读</b><div class="bigstat">${s.done.length} / 5</div>按标记练完的词条统计</div>
  <div class="box pink between"><b>已收藏 ${s.stars.length} 个表达</b>${btn("stars", "查看收藏")}</div>
- <div class="box"><h2>试课纠错 · 示例</h2><p class="under">想表达 AI 可以改善你的工作流程？</p>${row(cards[0][2], "can 后面接动作词 improve，试着换成 my workflow。")}${controls()}</div>
+ <div class="box"><h2>试课纠错 · 示例</h2><p class="under">想表达 AI 可以改善你的工作流程？</p>${row(cards[0][2], "can 后面接动作词 improve，试着换成 my workflow。")}${rates(cards[0][2])}${controls()}</div>
  <div class="box"><h2>自主表达 · ${s.attempts.length} 次</h2>${s.attempts
    .slice(-5)
    .reverse()
@@ -175,5 +178,7 @@ export function render() {
         `<button data-go="${k}" class="${k === s.page ? "on" : ""}" ${k === s.page ? 'aria-current="page"' : ""}>${I(k)}${l}</button>`,
     )
     .join("");
-  view.innerHTML = { today, read: reader, vocab: library, coach, me }[s.page]();
+  view.innerHTML = s.guided
+    ? training({ words, controls, recorder })
+    : { today, read: reader, vocab: library, coach, me }[s.page]();
 }

@@ -106,3 +106,8 @@ function burst() {
   }
 }
 export { $, view, sheet, esc, I, toast, btn, smallBtn, sound, burst };
+
+// Quick play is bound to this sentence, even when another item is speaking.
+export function rates(text) {
+  return `<div class="rates" data-sentence="${esc(text)}">${[1, 0.7, 0.5].map((n) => `<button data-quick="${n}" aria-label="以 ${n.toFixed(1)} 倍朗读 ${esc(text.slice(0, 72))}">${I("play", true)}${n.toFixed(1)}×</button>`).join("")}</div>`;
+}
