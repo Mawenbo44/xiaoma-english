@@ -25,12 +25,15 @@ if getent passwd "$app" >/dev/null || getent group "$app" >/dev/null; then fail 
 for unit in "$app.service" "$app.timer"; do
   [[ $(systemctl show -p LoadState --value "$unit") == not-found ]] || fail "Existing $unit"
 done
-git ls-remote --exit-code https://github.com/Mawenbo44/xiaoma-english.git refs/heads/main
+v=$(git rev-parse HEAD)
+git -C .. cat-file -e HEAD:public/index.html
 useradd --system --user-group --home-dir "$base" --shell /usr/sbin/nologin "$app"
 install -Dm755 update "$bin"
 install -m644 "$app.service" "$app.timer" "$units/"
 systemctl daemon-reload
-systemctl start "$app.service" || { journalctl -u "$app.service" -n 10 --no-pager; exit 1; }
+install -d -o "$app" "$base" "$base/$v"
+git -C .. archive HEAD:public | tar -x -C "$base/$v"
+ln -s "$v" "$base/current"
 test -s "$base/current/index.html"
 rollback_site() {
   rm -f -- "$site"
@@ -52,4 +55,4 @@ done
 systemctl enable --now "$app.timer"
 systemctl is-active --quiet "$app.timer"
 trap - EXIT
-echo "OK $host HTTP + GitHub sync: $(readlink "$base/current")"
+echo "OK $host HTTP + timer enabled: $(readlink "$base/current")"
