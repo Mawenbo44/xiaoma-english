@@ -1,3 +1,4 @@
+import { account, chatView, aiButton, connected } from "./ai.js";
 import { state as s, legacy } from "./store.js";
 import { cards, nav, topics, dict, sample, vocab } from "./lesson.js";
 import { esc, I, btn, smallBtn, sound, view, $ } from "./ui.js";
@@ -59,7 +60,7 @@ function today() {
  <div class="box" id="example"><div class="between"><h2>放进句子里</h2>${sound(en, "square lime")}</div>
  <div class="line">${words(en, w)}</div>${translation(zh)}${recorder()}</div>
  ${btn("done", s.done.includes(s.index) ? "已练习 · 继续下一词" : "练完了，继续下一词", "full blue", "tick")}
- <div class="box"><h2>换你说一句</h2><p class="under">${zh}</p>${answer("对照参考表达")}</div>`;
+ <div class="box"><h2>换你说一句</h2><p class="under">${zh}</p>${answer("对照参考表达")}${aiButton("correct")}<p class="under">AI 纠错会将本句与题目发送给 DeepSeek。</p></div>`;
 }
 function row(w, m) {
   return `<div class="between list"><button class="flex cardlink" data-word="${esc(w)}"><b>${esc(w)}</b><div class="muted">${esc(m || "释义待补")}</div></button>${sound(w)}</div>`;
@@ -127,22 +128,30 @@ function reader() {
    .join("")}
  ${t === sample ? "<b>作者用 AI 做什么？</b> " + translation("我原以为 AI 很难用。结果发现，AI 智能体能帮我省时间。我用它核对订单。") : ""}</div>
  ${phrases.length ? `<div class="filters">${phrases.map((w) => `<button data-word="${w}" class="btn yellow">${w}</button>`).join("")}</div>` : ""}
+ ${aiButton("translate")}<p class="under">点击翻译会将这篇原文发送给 DeepSeek。</p>
  ${btn("retell", "去教练页复述", "full blue", "coach")}
  <h2 class="section">阅读收藏夹</h2>${[sample, ...s.articles].map((a, i) => `<button class="cardlink list" data-article="${i}">${esc(a.slice(0, 72))}</button>`).join("")}`;
 }
 function coach() {
   const [en, zh] = topics[s.topic];
-  return `<h1>开口练习</h1>${filters(["AI 与工作", "日常生活", "商业沟通", "短帖复述"], "topic", s.topic)}${controls()}
- <div class="msg"><div class="between"><b>教练 · 情景示例</b>${sound(en)}</div><div class="line">${words(en)}</div><p class="under">${zh}</p>${s.topic === 3 ? `<p>${esc(s.article)}</p>` : ""}</div>
+  return `<h1>开口练习</h1>${account()}${filters(["AI 与工作", "日常生活", "商业沟通", "短帖复述"], "topic", s.topic)}${controls()}
+ ${
+   chatView() ||
+   `<div class="msg"><div class="between"><b>${connected() ? "教练 · 开场问题" : "教练 · 情景示例"}</b>${sound(en)}</div><div class="line">${words(en)}</div><p class="under">${zh}</p>${s.topic === 3 ? `<p>${esc(s.article)}</p>` : ""}</div>
  ${s.attempts
    .filter((a) => a.task === task())
    .slice(-3)
    .map((a) => `<div class="msg mine">${esc(a.text)}</div>`)
    .join("")}
- ${recorder()}${answer("提交并查看示例")}<p class="under">文字仅存本机。示例为预设内容，录音仅供回听。</p>`;
+ `
+ }
+ ${recorder()}
+ <textarea class="field" id="response" rows="2" maxlength="800" aria-label="英文回答" placeholder="用英语回答，试试 I use AI to…">${esc(s.drafts[task()] || "")}</textarea>
+ ${aiButton("chat")}<div class="aiRow">${aiButton("correct")}${btn("submit", "本地示例")}</div>
+ <p class="under">发送或纠错会将回答和相关语境交给 DeepSeek。对话仅在当前页面保留，录音只供回听。本地示例不联网。</p>`;
 }
 function me() {
-  return `<h1>我的学习记录</h1>
+  return `<h1>我的学习记录</h1>${account(true)}
  <div class="box yellow"><b>本课跟读</b><div class="bigstat">${s.done.length} / 5</div>按标记练完的词条统计</div>
  <div class="box pink between"><b>已收藏 ${s.stars.length} 个表达</b>${btn("stars", "查看收藏")}</div>
  <div class="box"><h2>试课纠错 · 示例</h2><p class="under">想表达 AI 可以改善你的工作流程？</p>${row(cards[0][2], "can 后面接动作词 improve，试着换成 my workflow。")}${controls()}</div>

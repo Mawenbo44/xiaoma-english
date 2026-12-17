@@ -1,3 +1,4 @@
+import { installAI, refresh, aiButton, cancelAI } from "./ai.js";
 import { state as s, restore, save, legacy, readBackup } from "./store.js";
 import { Speech } from "./speech.js";
 import { Recording } from "./recording.js";
@@ -103,6 +104,7 @@ function draw() {
   sync();
 }
 function close() {
+  cancelAI();
   sheet.close();
   sheet.innerHTML = "";
   speech.stop();
@@ -148,7 +150,7 @@ function word(w) {
   opened = w;
   modal(
     w,
-    `<div class="between section"><b>${esc(lookup(w))}</b>${sound(w)}</div>${controls()}${btn("collect", starred(w) ? "移出收藏" : "加入收藏", "full pink", "heart")}`,
+    `<div class="between section"><b>${esc(lookup(w))}</b>${sound(w)}</div>${controls()}${btn("collect", starred(w) ? "移出收藏" : "加入收藏", "full pink", "heart")}${aiButton("word")}`,
   );
 }
 function submit() {
@@ -187,7 +189,19 @@ function setOption(k, v) {
   save();
   sync();
 }
+const ai = installAI({
+  modal,
+  close,
+  draw,
+  go,
+  stop,
+  controls,
+  task,
+  term: () => opened,
+  starred,
+});
 const actions = {
+  ...ai.actions,
   stop: () => speech.stop(),
   plan: () =>
     modal(
@@ -302,7 +316,8 @@ const actions = {
 document.addEventListener("click", (e) => {
   const d = e.target.closest("button")?.dataset;
   if (!d) return;
-  if (d.go) go(d.go);
+  if (d.ai) ai.click(d.ai);
+  else if (d.go) go(d.go);
   else if (d.plan) {
     go(s.plan[+d.plan][1]);
     if (d.plan === "2") $("#example").scrollIntoView({ block: "center" });
@@ -388,6 +403,9 @@ try {
 }
 draw();
 banner();
+refresh().then(() => {
+  if (s.page === "me" && !sheet.open) draw();
+});
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
     .register("./sw.js")

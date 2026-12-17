@@ -1,8 +1,9 @@
-const version = "xiaoma-shell-m1-02";
+const version = "xiaoma-shell-m15-02";
 const shell = [
   "./",
   "./index.html",
   "./app.js",
+  "./ai.js",
   "./views.js",
   "./lesson.js",
   "./ui.js",
@@ -17,19 +18,17 @@ const shell = [
 const urls = new Set(shell.map((path) => new URL(path, self.location).href));
 self.addEventListener("install", (e) =>
   e.waitUntil(
-    caches
-      .open(version)
-      .then((cache) =>
-        cache.addAll(
-          shell.map(
-            (path) =>
-              new Request(path, {
-                cache: "reload",
-                credentials: "same-origin",
-              }),
-          ),
+    caches.open(version).then((cache) =>
+      cache.addAll(
+        shell.map(
+          (path) =>
+            new Request(path, {
+              cache: "reload",
+              credentials: "same-origin",
+            }),
         ),
       ),
+    ),
   ),
 );
 self.addEventListener("message", (e) => {
