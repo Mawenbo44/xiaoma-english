@@ -160,11 +160,12 @@ export function heard(text, rate) {
 }
 export function timeTraining(sheet, display) {
   let last = performance.now(),
-    interaction = last;
+    interaction = last,
+    remainder = 0;
   const tick = () => {
     const now = performance.now(),
       delta = now - last;
-    if (delta < 1000) return;
+    if (delta <= 0) return;
     last = now;
     if (
       !s.guided ||
@@ -176,9 +177,14 @@ export function timeTraining(sheet, display) {
       delta > 2500
     )
       return;
-    s.course.seconds[s.course.step]++;
+    remainder += delta;
+    const elapsed = Math.floor(remainder / 1000);
+    if (!elapsed) return;
+    remainder -= elapsed * 1000;
+    const before = total();
+    s.course.seconds[s.course.step] += elapsed;
     display();
-    if (total() % 5 === 0) save();
+    if (Math.floor(before / 5) !== Math.floor(total() / 5)) save();
   };
   for (const ev of ["pointerdown", "keydown", "scroll"])
     document.addEventListener(
@@ -193,5 +199,5 @@ export function timeTraining(sheet, display) {
     if (document.hidden) save();
   });
   window.addEventListener("pagehide", () => save());
-  setInterval(tick, 1000);
+  setInterval(tick, 250);
 }

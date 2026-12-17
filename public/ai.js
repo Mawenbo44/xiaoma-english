@@ -5,6 +5,16 @@ import { state as s, save } from "./store.js";
 import { topics, cards } from "./lesson.js";
 
 let usage, active;
+function updateAvailability() {
+  for (const b of document.querySelectorAll("[data-ai]")) {
+    b.disabled = usage === null;
+    b.textContent =
+      usage === null
+        ? label[b.dataset.ai] + "（暂未连接）"
+        : label[b.dataset.ai];
+    b.insertAdjacentHTML("afterbegin", I("coach"));
+  }
+}
 try {
   sessionStorage.removeItem("xiaoma-session");
 } catch {}
@@ -29,6 +39,8 @@ async function request(path, body, signal) {
   } catch {
     throw Error("网络暂不可用，仍可使用本地练习。");
   }
+  if (r.status === 404 || r.status === 405)
+    throw Error("AI 服务尚未接通，可先使用本地练习。");
   const data = await r.json().catch(() => ({}));
 
   if (!r.ok || !Object.keys(data).length)
@@ -45,7 +57,12 @@ export async function refresh() {
   } catch {
     usage = null;
   }
+  updateAvailability();
 }
+window.addEventListener("online", refresh);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && usage === null) refresh();
+});
 const label = {
   pronounce: "AI 发音指导",
   chat: "发送给教练",
@@ -57,15 +74,16 @@ export function aiButton(kind) {
   return (
     '<button class="btn full aiAction" data-ai="' +
     kind +
-    '">' +
+    (usage === null ? '" disabled>' : '">') +
     I("coach") +
     label[kind] +
+    (usage === null ? "（暂未连接）" : "") +
     "</button>"
   );
 }
 export function account(full = false) {
   return `<section class="aiPanel">
- <div class="between"><div><div class="aiName"><i></i>DeepSeek</div><div class="aiSub">英语陪练 · 免登录</div></div>
+ <div class="between"><div><div class="aiName"><i></i>DeepSeek</div><div class="aiSub">英语陪练 · 免登录 · 同一 IP 每日 60 次</div></div>
  ${full ? btn("refreshUsage", "刷新用量", "yellow") : btn("usage", usage ? usage.calls + " / " + usage.cap + " 次" : "今日用量", "yellow")}</div>
  ${
    full && usage

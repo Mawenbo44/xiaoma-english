@@ -30,6 +30,7 @@ import {
   sound,
   burst,
 } from "./ui.js";
+let conflict = false;
 let opened,
   backup,
   waiting,
@@ -104,6 +105,11 @@ function sync() {
     listen = $("[data-act=listen]");
   if (record) {
     const active = mic.phase === "recording";
+    const recognize = $("[data-pron=start]");
+    if (recognize)
+      recognize.disabled = ["request", "recording", "saving"].includes(
+        mic.phase,
+      );
     record.classList.toggle("record", active);
     record.innerHTML =
       I(active ? "stop" : "mic") +
@@ -348,8 +354,11 @@ document.addEventListener("click", (e) => {
   if (d.ai) ai.click(d.ai);
   else if (d.go) go(d.go);
   else if (d.plan !== undefined || d.choice !== undefined || d.study) guide(d);
-  else if (d.pron) pronunciation.click(d.pron);
-  else if (d.quick) {
+  else if (d.pron) {
+    if (["request", "recording", "saving"].includes(mic.phase))
+      return toast("请先结束录音，保存后再识别");
+    pronunciation.click();
+  } else if (d.quick) {
     if (["recording", "saving", "request"].includes(mic.phase))
       return toast("请先结束录音");
     pronunciation.cancel();
@@ -425,7 +434,24 @@ window.addEventListener("pagehide", () => stop());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stop(false);
 });
+window.addEventListener("lessonconflict", () => {
+  conflict = true;
+  stop(false);
+  banner();
+  const reload = document.createElement("button");
+  reload.className = "btn yellow";
+  reload.textContent = "加载最新进度";
+  reload.onclick = () => location.reload();
+  $("#status").append(reload);
+  toast("其他页面已更新进度，本页暂停保存。");
+});
 function banner() {
+  if (conflict) {
+    if (!$("#status button"))
+      $("#status").textContent =
+        "其他页面已更新，本页暂停保存。请先复制未保存的文字。";
+    return;
+  }
   $("#status").textContent = offlineStorage
     ? "本机存储不可用，刷新后进度会丢失。"
     : !navigator.onLine

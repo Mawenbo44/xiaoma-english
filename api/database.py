@@ -25,6 +25,8 @@ class Database:
             CREATE TABLE IF NOT EXISTS ma_usage(
               id uuid PRIMARY KEY, day date NOT NULL, kind text NOT NULL,
               cost int NOT NULL, tokens int DEFAULT 0, status text NOT NULL);
+            ALTER TABLE ma_usage ADD COLUMN IF NOT EXISTS visitor text;
+            CREATE INDEX IF NOT EXISTS ma_visitor ON ma_usage(visitor,day);
             ALTER TABLE ma_usage ADD COLUMN IF NOT EXISTS started timestamptz;
             ALTER TABLE ma_usage ALTER COLUMN started SET DEFAULT now();
             CREATE INDEX IF NOT EXISTS ma_started ON ma_usage(started);
@@ -44,7 +46,7 @@ class Database:
         with self.connect() as db:
             return self.summary(db, day())
 
-    def book(self, x, amount):
+    def book(self, x, amount, visitor):
         with self.connect() as db:
             # Serialize reservations across workers, not the network request.
             db.execute("SELECT pg_advisory_xact_lock(730151)")
@@ -54,12 +56,22 @@ class Database:
             if recent["n"] >= 10:
                 raise HTTPException(429, "每分钟最多调用 10 次，请稍后再试。")
             today = day()
+            counts = db.execute(
+                """SELECT count(*) FILTER (WHERE day=%s) AS daily,
+                count(*) FILTER (WHERE started > now()-interval '60 seconds') AS recent
+                FROM ma_usage WHERE visitor=%s""",
+                (today, visitor),
+            ).fetchone()
+            if counts["recent"] >= 5:
+                raise HTTPException(429, "当前网络每分钟最多调用 5 次，请稍后再试。")
+            if counts["daily"] >= 60:
+                raise HTTPException(429, "当前网络今日已达 60 次，上海时间零点重置。")
             u = self.summary(db, today)
             if u["calls"] >= self.cap or u["cost"] + amount > self.budget:
                 raise HTTPException(429, "今日次数或费用额度不足，上海时间零点重置。")
             if not db.execute(
-                "INSERT INTO ma_usage(id,day,kind,cost,status) VALUES(%s,%s,%s,%s,'pending') ON CONFLICT DO NOTHING RETURNING id",
-                (x.id, today, x.kind, amount),
+                "INSERT INTO ma_usage(id,day,kind,cost,status,visitor) VALUES(%s,%s,%s,%s,'pending',%s) ON CONFLICT DO NOTHING RETURNING id",
+                (x.id, today, x.kind, amount, visitor),
             ).fetchone():
                 raise HTTPException(409, "请勿重复提交。")
 

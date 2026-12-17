@@ -1,5 +1,6 @@
 import { sample, plan } from "./lesson.js";
-let db;
+let db,
+  stale = false;
 export const state = {
   plan,
   speed: 1,
@@ -35,20 +36,36 @@ export async function restore() {
   else save();
 }
 export function save(type, detail = {}) {
-  if (!db) return;
+  if (!db || stale) return;
   const tx = db.transaction(["lesson", "pending"], "readwrite");
   tx.onabort = () => window.dispatchEvent(new Event("storagefailure"));
-  tx.objectStore("lesson").put(state, "first");
-  if (type) {
-    const event = {
-      id: crypto.randomUUID(),
-      type,
-      at: Date.now(),
-      speed: state.speed,
-      ...detail,
-    };
-    tx.objectStore("pending").put(event, event.id);
-  }
+  // Compare and commit in a single serialized transaction. Capture before
+  // awaiting IndexedDB so adjacent keystrokes have separate revisions.
+  const lesson = tx.objectStore("lesson");
+  const previous = state.revision;
+  state.revision = crypto.randomUUID();
+  const snapshot = structuredClone(state);
+  const read = lesson.get("first");
+  read.onsuccess = () => {
+    if (read.result?.revision !== previous) {
+      if (!stale) {
+        stale = true;
+        window.dispatchEvent(new Event("lessonconflict"));
+      }
+      return;
+    }
+    lesson.put(snapshot, "first");
+    if (type) {
+      const event = {
+        id: crypto.randomUUID(),
+        type,
+        at: Date.now(),
+        speed: snapshot.speed,
+        ...detail,
+      };
+      tx.objectStore("pending").put(event, event.id);
+    }
+  };
 }
 export function legacy() {
   try {

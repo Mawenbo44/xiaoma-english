@@ -1,4 +1,5 @@
 import os
+import hmac
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def create_app(database, key, complete=provider.complete):
         return database.usage()
 
     @app.post("/api/learn")
-    async def learn(x: provider.Exercise):
+    async def learn(x: provider.Exercise, request: Request):
         if not key:
             raise HTTPException(503, "尚未连接 DeepSeek，请使用本地练习。")
         if (
@@ -78,7 +79,12 @@ def create_app(database, key, complete=provider.complete):
         ):
             raise HTTPException(422, "内容过长，请分段练习。")
         body = provider.build(x)
-        await run_in_threadpool(database.book, x, provider.reserve(body))
+        # Uvicorn only trusts our loopback proxy. Never read a client-supplied header.
+        host = request.client.host if request.client else "unknown"
+        visitor = hmac.digest(
+            key.encode(), ("ma-visitor:" + host).encode(), "sha256"
+        ).hex()
+        await run_in_threadpool(database.book, x, provider.reserve(body), visitor)
         try:
             result, tokens, cost = await complete(key, x.kind, body)
         except provider.ServiceError as exc:

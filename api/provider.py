@@ -121,11 +121,14 @@ class ServiceError(Exception):
 
 async def complete(key, kind, body):
     try:
-        async with asyncio.timeout(50), httpx.AsyncClient(timeout=45) as client:
-            response = await client.post(
-                "https://api.deepseek.com/chat/completions",
-                json=body,
-                headers={"Authorization": "Bearer " + key},
+        async with httpx.AsyncClient(timeout=45) as client:
+            response = await asyncio.wait_for(
+                client.post(
+                    "https://api.deepseek.com/chat/completions",
+                    json=body,
+                    headers={"Authorization": "Bearer " + key},
+                ),
+                timeout=50,
             )
         errors = {
             401: "服务密钥无效，请联系管理员。",
@@ -147,7 +150,7 @@ async def complete(key, kind, body):
         if not all(type(v) is int and v >= 0 for v in (p, c)):
             raise ValueError()
         return result.model_dump(), p + c, 2 * p + 8 * c
-    except (httpx.HTTPError, TimeoutError):
+    except (httpx.HTTPError, asyncio.TimeoutError):
         raise ServiceError("连接超时或网络不可用，请稍后再试。") from None
     except (ValidationError, ValueError, TypeError, KeyError, IndexError):
         raise ServiceError("回答格式有误，请重试。") from None

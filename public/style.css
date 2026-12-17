@@ -816,6 +816,11 @@ header .btn {
 body {
   font-family: Arial, "PingFang SC", "Noto Sans CJK SC", sans-serif;
 }
+#status:has(button) {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
 #status:not(:empty),
 #upgrade {
   background: var(--g);

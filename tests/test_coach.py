@@ -64,9 +64,25 @@ class Coach(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_rate(self):
-        for _ in range(10):
+        for _ in range(5):
             self.assertEqual(self.send().status_code, 200)
         self.assertEqual(self.send().status_code, 429)
+
+        self.client.headers["x-forwarded-for"] = "192.0.2.1"
+        self.assertEqual(self.send().status_code, 429)
+        with self.db.connect() as c:
+            c.execute("UPDATE ma_usage SET visitor='another'")
+        for _ in range(5):
+            self.assertEqual(self.send().status_code, 200)
+        self.assertIn("10", self.send().json()["detail"])
+
+    def test_visitor_daily(self):
+        for _ in range(12):
+            for _ in range(5):
+                self.assertEqual(self.send().status_code, 200)
+            with self.db.connect() as c:
+                c.execute("UPDATE ma_usage SET started=now()-interval '2 minutes'")
+        self.assertIn("60", self.send().json()["detail"])
 
     def test_repeat(self):
         uid = str(uuid4())

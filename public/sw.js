@@ -1,4 +1,4 @@
-const version = "xiaoma-shell-m15-04";
+const version = "xiaoma-shell-m15-05";
 const shell = [
   "./",
   "./index.html",
