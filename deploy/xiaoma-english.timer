@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Xiaoma English for updates
+
+[Timer]
+OnBootSec=15s
+OnUnitInactiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

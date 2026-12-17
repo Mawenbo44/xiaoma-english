@@ -1,0 +1,15 @@
+[Unit]
+Description=Publish Xiaoma English from GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=xiaoma-english
+StateDirectory=xiaoma-english
+ExecStart=/usr/local/libexec/xiaoma-english-update
+TimeoutStartSec=90
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Environment=GIT_TERMINAL_PROMPT=0

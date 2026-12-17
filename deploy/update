@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+umask 022
+cd "${STATE_DIRECTORY:-/var/lib/xiaoma-english}"
+exec 9>update.lock
+flock -n 9 || exit 0
+repo=https://github.com/Mawenbo44/xiaoma-english.git
+test -d source.git || git init -q --bare source.git
+git --git-dir=source.git fetch -q --no-tags --depth=1 "$repo" refs/heads/main
+sha=$(git --git-dir=source.git rev-parse FETCH_HEAD)
+if [[ $(readlink current || :) == "$sha" && -s current/index.html ]]; then exit 0; fi
+stage=$(mktemp -d ./stage.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+git --git-dir=source.git archive "$sha:public" | tar -x -C "$stage"
+if [[ -n $(find "$stage" ! -type f ! -type d -print -quit) || ! -s "$stage/index.html" ]]; then
+  echo "Invalid static site" >&2
+  exit 1
+fi
+chmod -R u=rwX,go=rX "$stage"
+if [[ ! -d "$sha" ]]; then mv -T "$stage" "$sha"; fi
+previous=$(readlink current || :)
+ln -sfn "$sha" next
+mv -Tf next current
+echo "Published $sha"
+for dir in *; do
+  if [[ $dir =~ ^[0-9a-f]{40}$ && $dir != "$sha" && $dir != "$previous" ]]; then
+    rm -rf -- "$dir"
+  fi
+done
