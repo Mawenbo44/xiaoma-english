@@ -39,22 +39,24 @@ systemctl start postgresql
 if ! id xiaoma_api >/dev/null 2>&1; then
   useradd --system --user-group --no-create-home --shell /usr/sbin/nologin xiaoma_api
 fi
-sql(){ runuser -u postgres -- psql -XAt -v ON_ERROR_STOP=1 -c "$1"; }
+# Service accounts cannot enter the root-only checkout under /tmp.
+run_db(){ (cd / && runuser "$@"); }
+sql(){ run_db -u postgres -- psql -XAt -v ON_ERROR_STOP=1 -c "$1"; }
 if [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname='xiaoma_api'") != 1 ]]; then
-  runuser -u postgres -- createuser --no-superuser --no-createdb --no-createrole xiaoma_api
+  run_db -u postgres -- createuser --no-superuser --no-createdb --no-createrole xiaoma_api
 fi
 [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname='xiaoma_api' AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole") == 1 ]]
 if [[ $(sql "SELECT 1 FROM pg_database WHERE datname='xiaoma_api'") != 1 ]]; then
-  runuser -u postgres -- createdb -O xiaoma_api xiaoma_api
+  run_db -u postgres -- createdb -O xiaoma_api xiaoma_api
 fi
-runuser -u xiaoma_api -- psql -XAt -d xiaoma_api -c 'select 1'
+run_db -u xiaoma_api -- psql -XAt -d xiaoma_api -c 'select 1'
 install -d -m755 "$base"
 release=$(mktemp -d "$base/release.XXXXXXXX")
 chmod 755 "$release"
 mkdir "$release"/{api,public}
 install -m644 api/*.py "$release/api/"
 python3 -m venv "$release/venv"
-"$release/venv/bin/python" -m pip install --only-binary=:all: -r api/requirements.txt
+"$release/venv/bin/python" -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r api/requirements.txt
 (cd "$release" && venv/bin/python -c 'import api.main')
 backup=$(mktemp -d "$config/backup.XXXXXXXX")
 cp "$site" "$backup/site"
