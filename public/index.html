@@ -1,13 +1,26 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fff8e8">
-<title>小马学英语</title>
-<style>
-body{margin:0;display:grid;place-items:center;min-height:100vh;background:#fff8e8;color:#173f3a;font:1.1rem/1.6 system-ui,sans-serif;text-align:center}
-h1{font-size:clamp(2.25rem,8vw,5rem);margin:0;letter-spacing:.05em}
-strong{color:#a44220;letter-spacing:.12em}
-</style>
-<main><strong>HELLO, PONY!</strong><h1>小马学英语</h1><p>第一课正在准备中，敬请期待。</p></main>
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#ffdc39" /><title>小马学英语</title>
+  <link rel="manifest" href="./app.webmanifest" /><link
+    rel="apple-touch-icon"
+    href="./icon-192.png"
+  /><link rel="icon" href="./icon-192.png" /><link
+    rel="stylesheet"
+    href="./style.css"
+  />
+  <body>
+    <main>
+      <header id="top"></header>
+      <div id="status" role="status"></div>
+      <button id="upgrade" hidden>新版本已就绪，点此更新</button>
+      <div id="view"></div>
+      <nav class="nav"></nav>
+    </main>
+    <dialog id="sheet"></dialog>
+    <div role="status" id="toast"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>
