@@ -26,6 +26,7 @@ if ! systemctl is-active --quiet xiaoma-api; then
 fi
 install -d -m700 "$config"
 if [[ ! -s $config/service.env ]]; then
+  [[ -t 0 ]] || fail "Missing saved key. Configure locally in an interactive terminal."
   read -rsp 'DeepSeek API key (hidden): ' secret </dev/tty
   echo
   [[ $secret =~ ^sk-[a-zA-Z0-9_-]{16,}$ ]] || fail "Invalid key format"
@@ -33,8 +34,10 @@ if [[ ! -s $config/service.env ]]; then
   unset secret
 fi
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y python3-venv postgresql
+if ! python3 -c 'import venv, ensurepip' 2>/dev/null || ! command -v psql >/dev/null || ! systemctl cat postgresql.service >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y python3-venv postgresql
+fi
 systemctl start postgresql
 if ! id xiaoma_api >/dev/null 2>&1; then
   useradd --system --user-group --no-create-home --shell /usr/sbin/nologin xiaoma_api
@@ -56,7 +59,21 @@ chmod 755 "$release"
 mkdir "$release"/{api,public}
 install -m644 api/*.py "$release/api/"
 python3 -m venv "$release/venv"
-"$release/venv/bin/python" -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r api/requirements.txt
+py="$release/venv/bin/python"
+if [[ $("$py" -c 'import sys,platform; print(sys.implementation.cache_tag, platform.machine())') == "cpython-310 x86_64" ]]; then
+  # Locked wheels for the production host. Verify every mirror against PyPI hashes.
+  installed=no
+  for index in https://mirrors.aliyun.com/pypi/simple https://pypi.tuna.tsinghua.edu.cn/simple https://pypi.org/simple; do
+    if "$py" -m pip --disable-pip-version-check install --timeout 40 --retries 1 --index-url "$index" --require-hashes --only-binary=:all: -r deploy/ubuntu22-amd64.lock; then
+      installed=yes
+      break
+    fi
+  done
+  [[ $installed == yes ]] || fail "Wheel download failed"
+  "$py" -m pip check
+else
+  "$py" -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r api/requirements.txt
+fi
 (cd "$release" && venv/bin/python -c 'import api.main')
 backup=$(mktemp -d "$config/backup.XXXXXXXX")
 cp "$site" "$backup/site"
